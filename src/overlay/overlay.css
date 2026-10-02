@@ -1,0 +1,225 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+/*
+ * Timer HUD. Always dark, like the macOS volume / brightness HUDs, so it reads over any app.
+ *
+ * In:  the pill springs up as a circle around the icon, then widens to show the label, whose
+ *      text comes into focus a beat later.
+ * Out: the text fades, the pill folds back to the circle, and the circle shrinks away.
+ *
+ * Nothing moves outside the window: the pill only scales from its own centre.
+ */
+:root {
+  --hud-bg: oklch(0.19 0.006 270 / 0.94);
+  --hud-hairline: oklch(1 0 0 / 0.12);
+  --hud-text: oklch(0.98 0 0);
+  --hud-muted: oklch(0.74 0.012 280);
+  /* --primary of the app, dark theme. */
+  --hud-started: oklch(0.69 0.19 45);
+  --hud-stopped: oklch(0.96 0.003 270);
+  /* Slight overshoot, for things popping in. */
+  --spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  /* Fast start, long soft landing, for the widening. */
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 0.75, 0.25);
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+body {
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+  user-select: none;
+}
+
+.stage {
+  display: flex;
+  justify-content: center;
+  /* The gap below the menu bar. */
+  padding-top: 12px;
+}
+
+.pill {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  box-shadow:
+    inset 0 0 0 0.5px var(--hud-hairline),
+    0 8px 24px -8px oklch(0 0 0 / 0.55);
+  color: var(--hud-text);
+  animation:
+    pill-pop 440ms var(--spring) both,
+    fade-in 200ms ease-out both;
+}
+
+.pill[data-leaving] {
+  animation: pill-out 240ms var(--ease-in) 400ms both;
+}
+
+@keyframes pill-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pill-out {
+  to {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.orb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.orb-icon {
+  width: 13px;
+  height: 13px;
+  animation:
+    icon-in 420ms var(--spring) 90ms both,
+    fade-in 200ms ease-out 90ms both;
+}
+
+@keyframes icon-in {
+  from {
+    transform: scale(0.3);
+  }
+}
+
+.pill[data-state='started'] .orb {
+  background: var(--hud-started);
+  color: oklch(0.99 0 0);
+}
+
+/* Optical centre of the triangle. */
+.pill[data-state='started'] .orb-icon {
+  translate: 1px 0;
+}
+
+.pill[data-state='stopped'] .orb {
+  background: var(--hud-stopped);
+  color: var(--hud-bg);
+}
+
+.pill[data-state='stopped'] .orb-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.label {
+  display: grid;
+  grid-template-columns: 0fr;
+  animation: label-open 560ms var(--glide) 300ms both;
+}
+
+.label-clip {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pill[data-leaving] .label {
+  animation: label-close 380ms var(--glide) 60ms both;
+}
+
+@keyframes label-open {
+  to {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes label-close {
+  from {
+    grid-template-columns: 1fr;
+  }
+  to {
+    grid-template-columns: 0fr;
+  }
+}
+
+.label-text {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 14px 0 10px;
+  white-space: nowrap;
+  animation: text-in 420ms var(--ease-out) 400ms both;
+}
+
+.pill[data-leaving] .label-text {
+  animation: text-out 180ms ease-in both;
+}
+
+@keyframes text-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes text-out {
+  to {
+    opacity: 0;
+    filter: blur(2px);
+  }
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.detail {
+  font-family: 'Geist Mono Variable', ui-monospace, monospace;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-muted);
+}
+
+/* No movement, just a fade in and out of the whole badge. */
+@media (prefers-reduced-motion: reduce) {
+  .pill *,
+  .pill[data-leaving] * {
+    animation: none !important;
+  }
+
+  .label {
+    grid-template-columns: 1fr;
+  }
+
+  .pill {
+    animation: fade-in 200ms ease-out both;
+  }
+
+  @keyframes pill-out {
+    to {
+      opacity: 0;
+    }
+  }
+}

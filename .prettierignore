@@ -1,0 +1,6 @@
+dist
+src-tauri/target
+src-tauri/gen
+src/app/route-tree.gen.ts
+pnpm-lock.yaml
+drizzle
