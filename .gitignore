@@ -6,3 +6,16 @@ dist
 *.log
 coverage
 .tanstack
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Editors
+.idea/
+*.sw?
+
+# Tauri / Rust build output
+src-tauri/target/
+src-tauri/gen/schemas
