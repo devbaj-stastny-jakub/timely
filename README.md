@@ -62,6 +62,23 @@ a small HUD at the top of the screen under the mouse: a separate transparent, cl
 (`overlay.html`, `src/overlay`) that Rust turns into a non-activating `NSPanel`
 (`src-tauri/src/overlay.rs`), so it shows over full-screen apps without taking focus.
 
+## MCP server (agents)
+
+Settings → MCP server turns on a local [MCP](https://modelcontextprotocol.io) server so agents such
+as Claude Code can read and change entries; "How to connect" shows the `claude mcp add` command.
+
+- Transport: Streamable HTTP with JSON responses (no SSE) on `127.0.0.1:47821/mcp`
+  (`47822` in dev builds), behind a bearer token kept in the Keychain (account `mcp-token`).
+  Requests with an `Origin` header (browsers) are refused.
+- Rust (`src-tauri/src/mcp.rs`) is only the transport: `tools/list` and `tools/call` go to the
+  webview as `mcp://request` events and come back through `mcp_respond`. The tools
+  (`src/app/mcp/tools.ts`) call the same feature functions as the UI, so its rules hold, and the
+  window refetches entries an agent changes. The server runs only while the app does.
+- Tools: `get_status`, `list_time_entries`, `get_time_entry`, `summarize_time`,
+  `create_time_entry`, `update_time_entry`, `delete_time_entry`, `start_timer`, `stop_timer`,
+  `push_worklogs`, `list_projects`, `list_tags`, and `run_sql` (one read-only statement on a
+  separate read-only connection, `db_query_readonly`).
+
 ## Jira / Everit Timetracker
 
 - Jira Cloud REST v3 with Basic auth (`email:api-token`, classic unscoped token from

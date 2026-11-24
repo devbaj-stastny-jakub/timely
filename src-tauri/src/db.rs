@@ -3,9 +3,11 @@
 //! The frontend owns the schema and migrations (Drizzle); this module only executes
 //! statements and returns rows as positional arrays, which is what the proxy driver expects.
 
-use std::{fs, sync::Mutex};
+use std::{fs, path::PathBuf, sync::Mutex};
 
-use rusqlite::{Connection, params_from_iter, types::Value as SqlValue, types::ValueRef};
+use rusqlite::{
+    Connection, OpenFlags, params_from_iter, types::Value as SqlValue, types::ValueRef,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use tauri::{AppHandle, Manager, State};
@@ -13,18 +15,26 @@ use tauri::{AppHandle, Manager, State};
 /// `~/Library/Application Support/cz.timely.desktop/timely.db`
 const DB_FILE: &str = "timely.db";
 
-pub struct Db(Mutex<Connection>);
+pub struct Db {
+    conn: Mutex<Connection>,
+    /// For the separate read-only connections of `db_query_readonly`.
+    path: PathBuf,
+}
 
 pub fn open(app: &AppHandle) -> Result<Db, Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     fs::create_dir_all(&dir)?;
-    let conn = Connection::open(dir.join(DB_FILE))?;
+    let path = dir.join(DB_FILE);
+    let conn = Connection::open(&path)?;
     conn.execute_batch(
         "PRAGMA journal_mode = WAL;
          PRAGMA foreign_keys = ON;
          PRAGMA busy_timeout = 5000;",
     )?;
-    Ok(Db(Mutex::new(conn)))
+    Ok(Db {
+        conn: Mutex::new(conn),
+        path,
+    })
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -113,7 +123,7 @@ pub fn db_query(
     params: Vec<JsonValue>,
     method: Method,
 ) -> Result<QueryResult, String> {
-    let conn = db.0.lock().map_err(|e| e.to_string())?;
+    let conn = db.conn.lock().map_err(|e| e.to_string())?;
     execute(
         &conn,
         Query {
@@ -127,7 +137,7 @@ pub fn db_query(
 /// Runs all queries in one transaction; used by Drizzle's `db.batch()` and the migrator.
 #[tauri::command]
 pub fn db_batch(db: State<'_, Db>, queries: Vec<Query>) -> Result<Vec<QueryResult>, String> {
-    let mut conn = db.0.lock().map_err(|e| e.to_string())?;
+    let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
     let tx = conn.transaction().map_err(|e| e.to_string())?;
     let results = queries
         .into_iter()
@@ -135,6 +145,79 @@ pub fn db_batch(db: State<'_, Db>, queries: Vec<Query>) -> Result<Vec<QueryResul
         .collect::<Result<Vec<_>, _>>()?;
     tx.commit().map_err(|e| e.to_string())?;
     Ok(results)
+}
+
+/// Rows of a read-only query, with column names, for agents exploring the data (MCP `run_sql`).
+#[derive(Serialize, Debug)]
+pub struct ReadonlyResult {
+    columns: Vec<String>,
+    rows: Vec<JsonValue>,
+    /// More rows matched than `limit`.
+    truncated: bool,
+}
+
+fn query_readonly(
+    conn: &Connection,
+    sql: &str,
+    params: Vec<JsonValue>,
+    limit: usize,
+) -> Result<ReadonlyResult, String> {
+    let params = params
+        .into_iter()
+        .map(to_sql_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    // `prepare` rejects more than one statement.
+    let mut stmt = conn.prepare(sql).map_err(|e| e.to_string())?;
+    if !stmt.readonly() {
+        return Err("Only read-only statements are allowed (SELECT, WITH …, EXPLAIN)".into());
+    }
+    let columns = stmt
+        .column_names()
+        .into_iter()
+        .map(String::from)
+        .collect::<Vec<_>>();
+    let mut rows = stmt
+        .query(params_from_iter(params))
+        .map_err(|e| e.to_string())?;
+    let mut result = Vec::new();
+    while let Some(row) = rows.next().map_err(|e| e.to_string())? {
+        if result.len() == limit {
+            return Ok(ReadonlyResult {
+                columns,
+                rows: result,
+                truncated: true,
+            });
+        }
+        let values = (0..columns.len())
+            .map(|i| row.get_ref(i).map(to_json_value))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        result.push(JsonValue::Array(values));
+    }
+    Ok(ReadonlyResult {
+        columns,
+        rows: result,
+        truncated: false,
+    })
+}
+
+/// Runs one read-only statement on its own read-only connection, so not even `BEGIN` or `ATTACH`
+/// (which SQLite counts as read-only) can touch the app's connection or write anything.
+#[tauri::command]
+pub fn db_query_readonly(
+    db: State<'_, Db>,
+    sql: String,
+    params: Vec<JsonValue>,
+    limit: usize,
+) -> Result<ReadonlyResult, String> {
+    let conn = Connection::open_with_flags(
+        &db.path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|e| e.to_string())?;
+    conn.execute_batch("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000;")
+        .map_err(|e| e.to_string())?;
+    query_readonly(&conn, &sql, params, limit)
 }
 
 #[cfg(test)]
@@ -211,6 +294,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.rows, json!([]));
+    }
+
+    #[test]
+    fn readonly_query_returns_columns_and_rejects_writes() {
+        let conn = setup();
+        conn.execute_batch("INSERT INTO t (name) VALUES ('a'), ('b'), ('c')")
+            .unwrap();
+
+        let result =
+            query_readonly(&conn, "SELECT id, name FROM t ORDER BY id", vec![], 2).unwrap();
+        assert_eq!(result.columns, vec!["id", "name"]);
+        assert_eq!(
+            result.rows,
+            json!([[1, "a"], [2, "b"]]).as_array().unwrap().clone()
+        );
+        assert!(result.truncated);
+
+        assert!(query_readonly(&conn, "DELETE FROM t", vec![], 10).is_err());
+        assert!(query_readonly(&conn, "SELECT 1; DELETE FROM t", vec![], 10).is_err());
     }
 
     #[test]

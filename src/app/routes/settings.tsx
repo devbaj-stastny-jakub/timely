@@ -8,6 +8,7 @@ import { getJiraProjectsSummaryQueryOptions } from '@/features/jira/api/get-proj
 import { JiraProjectsSyncRow } from '@/features/jira/components/jira-projects-sync-row'
 import { useSettings } from '@/features/settings/api/get-settings'
 import { AppearancePicker } from '@/features/settings/components/appearance-picker'
+import { McpServerSettings } from '@/features/settings/components/mcp-server-settings'
 import { TimerShortcutPicker } from '@/features/settings/components/timer-shortcut-picker'
 import { getTimetrackerTagsSummaryQueryOptions } from '@/features/timetracker/api/get-tags'
 import { TimetrackerTagsSyncRow } from '@/features/timetracker/components/timetracker-tags-sync-row'
@@ -78,6 +79,18 @@ function SettingsPage() {
         </CardHeader>
         <CardContent>
           <NightlyPushSyncRow isConfigured={settings?.hasTimetrackerApiToken ?? false} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>MCP server</CardTitle>
+          <CardDescription>
+            Lets AI agents such as Claude Code read your time entries and create, edit or delete
+            them, through the same rules as the app.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <McpServerSettings />
         </CardContent>
       </Card>
     </ContentLayout>

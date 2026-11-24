@@ -10,6 +10,7 @@ import { Timer } from '@/features/time-entries/components/timer'
 import { useTimetrackerTags } from '@/features/timetracker/api/get-tags'
 
 import { useDailySync } from '../use-daily-sync'
+import { useMcpServer } from '../use-mcp-server'
 import { useNightlyPush } from '../use-nightly-push'
 
 import { AccountNavCard } from './-components/account-nav-card'
@@ -28,6 +29,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function RootComponent() {
   useDailySync()
   useNightlyPush()
+  useMcpServer()
   const projects = useJiraProjects().data ?? []
   const tags = useTimetrackerTags().data ?? []
   const timerShortcut = useSettings().data?.timerShortcut ?? ''

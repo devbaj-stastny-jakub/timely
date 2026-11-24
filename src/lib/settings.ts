@@ -18,6 +18,8 @@ export const settingsSchema = z.object({
   appearance: z.enum(['system', 'light', 'dark']),
   /** Starts / stops the timer from anywhere, see `src/utils/shortcut.ts`. Empty when off. */
   timerShortcut: z.string(),
+  /** Local MCP server for agents (Claude Code …), see `src/app/mcp`. */
+  mcpEnabled: z.boolean(),
 })
 
 export type Settings = z.infer<typeof settingsSchema>
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jiraEmail: '',
   appearance: 'system',
   timerShortcut: DEFAULT_TIMER_SHORTCUT,
+  mcpEnabled: false,
 }
 
 const SETTINGS_KEY = 'settings'

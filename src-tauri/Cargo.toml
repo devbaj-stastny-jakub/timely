@@ -29,6 +29,7 @@ tauri-plugin-opener = "2.7.0"
 security-framework = "3.7.0"
 # Toggle-timer shortcut, registered from the webview (src/lib/global-shortcut.ts).
 tauri-plugin-global-shortcut = "2.4.0"
+tiny_http = "0.12.0"
 
 # Turns the timer HUD into an NSPanel that shows over full-screen apps, see src/overlay.rs.
 [target.'cfg(target_os = "macos")'.dependencies]

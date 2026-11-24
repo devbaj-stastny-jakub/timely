@@ -32,3 +32,20 @@ export const db = drizzle(
 )
 
 export type Db = typeof db
+
+export type ReadonlyQueryResult = {
+  columns: string[]
+  /** Positional, like `columns`. */
+  rows: unknown[][]
+  /** More rows matched than `limit`. */
+  truncated: boolean
+}
+
+/**
+ * Runs one read-only SQL statement (SELECT, WITH …) on a separate read-only connection; anything
+ * that writes is rejected. For agents exploring the data, not for app code (use Drizzle).
+ */
+export async function queryReadonly(sql: string, params: unknown[] = [], limit = 500) {
+  await migrated()
+  return invoke<ReadonlyQueryResult>('db_query_readonly', { sql, params, limit })
+}

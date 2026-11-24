@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite'
 type Query = { sql: string; params: unknown[]; method: 'run' | 'all' | 'get' | 'values' }
 
 /**
- * In-memory stand-in for the `db_query` / `db_batch` commands in src-tauri/src/db.rs,
- * returning rows as positional arrays exactly like the Rust side.
+ * In-memory stand-in for the `db_query` / `db_batch` / `db_query_readonly` commands in
+ * src-tauri/src/db.rs, returning rows as positional arrays exactly like the Rust side.
  */
 export function createMockTauriDb() {
   const sqlite = new DatabaseSync(':memory:')
@@ -36,6 +36,18 @@ export function createMockTauriDb() {
         } catch (error) {
           sqlite.exec('ROLLBACK')
           throw error
+        }
+      }
+      case 'db_query_readonly': {
+        // Rust asks SQLite whether the statement writes; close enough for tests.
+        if (!/^\s*(select|with)\b/i.test(args.sql)) throw 'Only read-only statements are allowed'
+        const statement = sqlite.prepare(args.sql)
+        statement.setReturnArrays(true)
+        const rows = statement.all(...(args.params as (string | number | null)[]))
+        return {
+          columns: statement.columns().map((column) => column.name),
+          rows: rows.slice(0, args.limit),
+          truncated: rows.length > args.limit,
         }
       }
       default:

@@ -1,4 +1,5 @@
 mod db;
+mod mcp;
 mod overlay;
 mod secrets;
 mod status_bar;
@@ -15,6 +16,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             db::db_query,
             db::db_batch,
+            db::db_query_readonly,
+            mcp::mcp_connection,
+            mcp::mcp_start,
+            mcp::mcp_stop,
+            mcp::mcp_respond,
             secrets::secret_get,
             secrets::secret_set,
             secrets::secret_delete,
@@ -32,6 +38,7 @@ pub fn run() {
         })
         .setup(|app| {
             app.manage(db::open(app.handle())?);
+            app.manage(mcp::Mcp::default());
             status_bar::setup(app.handle())?;
             overlay::setup(app.handle())?;
             if cfg!(debug_assertions) {
