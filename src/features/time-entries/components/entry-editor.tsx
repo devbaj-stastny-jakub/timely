@@ -18,28 +18,28 @@ import {
 } from '@/components/ui/combobox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from '@/components/ui/input-group'
+import { InputGroupAddon } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTime } from '@/utils/date'
 import { durationSeconds, formatDuration } from '@/utils/duration'
 
 import type { ProjectOption, TagOption, TimeEntryDetails } from '../types'
+import { issueInputError, issueKeyPattern, resolveIssueInput } from '../utils/issue-input'
 
-/** `PROJ-123` → project key + issue number. */
-const issueKeyPattern = /^([A-Z][A-Z0-9_]*)-(\d+)$/
+import { IssueField } from './issue-field'
 
-const detailsSchema = z.object({
-  description: z.string().trim(),
-  projectKey: z.string().nullable(),
-  // The project's key is the issue key's prefix, so only the number is typed.
-  issueNumber: z.string().trim().regex(/^\d*$/, 'Only the issue number, like 123'),
-  tagIds: z.array(z.number()),
-})
+const detailsSchema = z
+  .object({
+    description: z.string().trim(),
+    projectKey: z.string().nullable(),
+    /** The issue field's text: a number of `projectKey`'s issue, a full key, or empty. */
+    issue: z.string(),
+    tagIds: z.array(z.number()),
+  })
+  .superRefine(({ issue, projectKey }, ctx) => {
+    const message = issueInputError(issue, projectKey)
+    if (message) ctx.addIssue({ code: 'custom', path: ['issue'], message })
+  })
 
 type EntryEditorProps = {
   range: { startedAt: Date; endedAt: Date | null }
@@ -73,16 +73,15 @@ export function EntryEditor({
     defaultValues: {
       description: details.description,
       projectKey: issueProjectKey ?? details.projectKey,
-      issueNumber: issueNumber ?? '',
+      // Shown as the number after the project's key, like it's typed.
+      issue: issueNumber ?? details.issueKey ?? '',
       tagIds: details.tagIds,
     },
     validators: { onSubmit: detailsSchema },
     onSubmit: async ({ value }) => {
-      const { issueNumber, ...parsed } = detailsSchema.parse(value)
-      const issueKey =
-        parsed.projectKey && issueNumber ? `${parsed.projectKey}-${issueNumber}` : null
+      const { issue, ...parsed } = detailsSchema.parse(value)
       try {
-        await onSubmit({ ...parsed, issueKey })
+        await onSubmit({ ...parsed, ...resolveIssueInput(issue, parsed.projectKey) })
       } catch {
         // Toasted by the mutation; keep the values so the user can retry.
       }
@@ -185,44 +184,41 @@ export function EntryEditor({
 
       <form.Subscribe selector={(state) => state.values.projectKey}>
         {(projectKey) => (
-          <form.Field name="issueNumber">
+          <form.Field name="issue">
             {(field) => {
               const isInvalid = !field.state.meta.isValid
+              // A key of a synced project shows as that project plus the number.
+              const setIssue = (key: string) => {
+                const [, keyProject, keyNumber] =
+                  issueKeyPattern.exec(key.trim().toUpperCase()) ?? []
+                if (keyProject && projects.some((project) => project.key === keyProject)) {
+                  form.setFieldValue('projectKey', keyProject)
+                  field.handleChange(keyNumber!)
+                } else {
+                  field.handleChange(key)
+                }
+              }
               return (
                 <Field data-invalid={isInvalid}>
-                  <FieldLabel htmlFor="entry-issue-number">Issue</FieldLabel>
-                  <InputGroup>
-                    {projectKey && (
-                      <InputGroupAddon align="inline-start">
-                        <InputGroupText className="text-foreground">{projectKey}-</InputGroupText>
-                      </InputGroupAddon>
-                    )}
-                    <InputGroupInput
-                      id="entry-issue-number"
-                      // Reads as one key: `PROJ-` then the number.
-                      className={projectKey ? 'pl-0!' : undefined}
-                      inputMode="numeric"
-                      placeholder={projectKey ? '123' : 'Pick a project first'}
-                      disabled={readOnly || !projectKey}
-                      value={field.state.value}
-                      aria-invalid={isInvalid}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => {
-                        // A pasted full key (`PROJ-123`) switches the project and keeps the number.
-                        const [, pastedProjectKey, pastedNumber] =
-                          issueKeyPattern.exec(event.target.value.trim().toUpperCase()) ?? []
-                        if (
-                          pastedProjectKey &&
-                          projects.some((project) => project.key === pastedProjectKey)
-                        ) {
-                          form.setFieldValue('projectKey', pastedProjectKey)
-                          field.handleChange(pastedNumber!)
-                        } else {
-                          field.handleChange(event.target.value)
-                        }
-                      }}
-                    />
-                  </InputGroup>
+                  <FieldLabel htmlFor="entry-issue">Issue</FieldLabel>
+                  <IssueField
+                    id="entry-issue"
+                    value={field.state.value}
+                    projectKey={projectKey}
+                    projects={projects}
+                    disabled={readOnly}
+                    invalid={isInvalid}
+                    onBlur={field.handleBlur}
+                    // Typing or pasting a full key (`PROJ-123`) switches the project too.
+                    onValueChange={setIssue}
+                    onPick={(issue) => {
+                      setIssue(issue.key)
+                      // The title is a local note; start it from the issue's when it's empty.
+                      if (issue.summary && !form.getFieldValue('description').trim()) {
+                        form.setFieldValue('description', issue.summary)
+                      }
+                    }}
+                  />
                   {isInvalid && <FieldError errors={field.state.meta.errors} />}
                 </Field>
               )

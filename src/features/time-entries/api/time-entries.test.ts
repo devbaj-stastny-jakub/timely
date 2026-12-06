@@ -5,6 +5,7 @@ import { createMockTauriDb } from '@/testing/mock-tauri-db'
 import { createTimeEntry } from './create-time-entry'
 import { deleteTimeEntry } from './delete-time-entry'
 import { getProjectColors } from './get-project-colors'
+import { getRecentIssueKeys } from './get-recent-issue-keys'
 import { getRunningTimeEntry } from './get-running-time-entry'
 import { getTimeEntries } from './get-time-entries'
 import { markTimeEntrySynced } from './mark-time-entry-synced'
@@ -162,5 +163,30 @@ describe('time entries', () => {
     await entry(4, null)
 
     expect(await getProjectColors()).toEqual({ API: 0, WEB: 1 })
+  })
+
+  it('lists issues by when time was last tracked on them', async () => {
+    const entry = (day: number, issueKey: string | null) =>
+      createTimeEntry({
+        startedAt: new Date(2026, 8, day, 9),
+        endedAt: new Date(2026, 8, day, 10),
+        description: '',
+        projectKey: null,
+        issueKey,
+        tagIds: [],
+      })
+    await entry(1, 'WEB-1')
+    await entry(2, 'A_B-7')
+    await entry(3, 'AXB-8')
+    await entry(4, 'WEB-2')
+    await entry(5, 'WEB-1')
+    await entry(6, null)
+
+    expect(await getRecentIssueKeys({ projectKey: null, limit: 3 })).toEqual([
+      'WEB-1',
+      'WEB-2',
+      'AXB-8',
+    ])
+    expect(await getRecentIssueKeys({ projectKey: 'A_B', limit: 5 })).toEqual(['A_B-7'])
   })
 })

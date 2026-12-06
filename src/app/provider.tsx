@@ -5,15 +5,18 @@ import type { ReactNode } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useSettings } from '@/features/settings/api/get-settings'
+import { SearchIssuesContext } from '@/features/time-entries/hooks/use-search-issues'
 import { useApplyTheme } from '@/hooks/use-theme'
 import { queryClient } from '@/lib/query-client'
+
+import { searchIssues } from './search-issues'
 
 export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ApplyAppearance />
       <TooltipProvider>
-        {children}
+        <SearchIssuesContext value={searchIssues}>{children}</SearchIssuesContext>
         <Toaster position="bottom-right" />
       </TooltipProvider>
       {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" />}
