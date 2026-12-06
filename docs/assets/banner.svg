@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f78526"/>
+      <stop offset="1" stop-color="#c93600"/>
+    </linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f78526"/>
+      <stop offset="1" stop-color="#d63a00"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#000" flood-opacity="0.3"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-40%" width="120%" height="180%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="400" rx="24" fill="url(#bg)"/>
+
+  <!-- Faint clock rings in the background -->
+  <g fill="none" stroke="#fff" stroke-opacity="0.07">
+    <circle cx="1130" cy="70" r="190" stroke-width="40"/>
+    <circle cx="1130" cy="70" r="300" stroke-width="18"/>
+  </g>
+
+  <!-- App icon -->
+  <g transform="translate(96 88)" filter="url(#shadow)">
+    <rect width="224" height="224" rx="50" fill="url(#tile)" stroke="#fff" stroke-opacity="0.25" stroke-width="2"/>
+    <g transform="scale(2.24)" fill="none" stroke-linecap="round">
+      <circle cx="50" cy="50" r="26" stroke="#fff" stroke-opacity="0.3" stroke-width="10"/>
+      <circle cx="50" cy="50" r="26" stroke="#fff" stroke-width="10" stroke-dasharray="122.5 200" transform="rotate(-90 50 50)"/>
+      <circle cx="50" cy="50" r="5" fill="#ffd3b9"/>
+    </g>
+  </g>
+
+  <!-- Title -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#fff">
+    <text x="376" y="186" font-size="96" font-weight="700" letter-spacing="-3">Timely</text>
+    <text x="380" y="240" font-size="30" font-weight="500" fill-opacity="0.92">Track time on your Mac. Log it to Jira.</text>
+  </g>
+
+  <!-- Menu bar timer pill -->
+  <g transform="translate(380 274)" filter="url(#soft)" font-family="'SF Mono', Menlo, Consolas, monospace">
+    <rect width="300" height="48" rx="24" fill="#1c1c1e" fill-opacity="0.88"/>
+    <circle cx="28" cy="24" r="7" fill="#ff6b2c"/>
+    <text x="48" y="31" font-size="20" fill="#fff" font-weight="600">0:47:12</text>
+    <text x="150" y="31" font-size="18" fill="#fff" fill-opacity="0.6">ATLAS-421</text>
+  </g>
+</svg>
