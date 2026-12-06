@@ -31,12 +31,22 @@ security-framework = "3.7.0"
 tauri-plugin-global-shortcut = "2.4.0"
 tiny_http = "0.12.0"
 
-# Turns the timer HUD into an NSPanel that shows over full-screen apps, see src/overlay.rs.
+# Shows the timer HUD in an NSPanel, over full-screen apps, see src/overlay.rs.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.4"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std",
+    "NSColor",
+    "NSEvent",
+    "NSGraphics",
     "NSPanel",
     "NSResponder",
+    "NSScreen",
+    "NSView",
     "NSWindow",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSGeometry",
 ] }

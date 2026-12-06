@@ -59,7 +59,7 @@ hides it, so the timer, daily sync and nightly push keep running (background thr
 A global shortcut (⌃⌥T by default, changed or turned off in Settings) starts / stops the timer
 from any app. The webview registers it (`src/lib/global-shortcut.ts`) and confirms each toggle with
 a small HUD at the top of the screen under the mouse: a separate transparent, click-through window
-(`overlay.html`, `src/overlay`) that Rust turns into a non-activating `NSPanel`
+(`overlay.html`, `src/overlay`) that Rust moves into a non-activating `NSPanel`
 (`src-tauri/src/overlay.rs`), so it shows over full-screen apps without taking focus.
 
 ## MCP server (agents)
